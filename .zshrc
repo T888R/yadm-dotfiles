@@ -26,8 +26,12 @@ export PATH=$PATH:$HOME/go/bin
 
 export PATH=$PATH:$HOME/.local/bin
 
+export PATH=$PATH:$HOME/.dotnet/tools
+
 export TERMINAL="kitty"
 
 alias air='~/go/bin/air'
 
 eval "$(starship init zsh)"
+
+. "$HOME/.local/share/../bin/env"
