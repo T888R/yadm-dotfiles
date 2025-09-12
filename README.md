@@ -11,7 +11,7 @@
 - **Root Password:**
 - **User Account:** Make a super user
 - **Audio:** Pipewire
-- **Kernels:** linux-zen
+- **Kernels:** linux
 - **Additional Packages:**
 - **Network Configuration:** Network Manager
 - **Timezone:** US/Mountain
@@ -39,7 +39,7 @@ yadm decrypt
 
 - Change to zsh
   `chsh -s /bin/zsh`
-- Kitty is my terminal of choice
+- Transitioning to using Ghostty
 
 ## General programs
 
@@ -231,7 +231,7 @@ rm -rf yay-bin
 <summary>Terminal</summary>
 
 ```bash
-yay -S kitty zsh starship
+yay -S ghostty zsh starship
 ```
 
 Change the shell to zsh
@@ -383,7 +383,7 @@ yay -S thunar gvfs thunar-volman
 <summary>Other Apps</summary>
 
 ```bash
-yay -S slack-desktop spotify-launcher discord obsidian flameshot winbox steam
+yay -S spotify-launcher discord obsidian flameshot winbox steam
 ```
 
 </details>
@@ -411,7 +411,6 @@ sudo nvim /etc/makepkg.conf
 change "debug" to "!debug"
 
 </details>
-
 
 # Starting hyprland rough docs
 
@@ -456,4 +455,3 @@ yay -S fnm pnpm go rustup openssh eza fzf ripgrep zoxide wl-clipboard neovim tmu
 ```
 
 switch to zsh
-
