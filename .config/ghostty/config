@@ -45,3 +45,5 @@
 window-decoration = server
 
 theme = catppuccin-mocha
+
+confirm-close-surface = false
