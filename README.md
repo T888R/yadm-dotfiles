@@ -65,7 +65,7 @@ yadm decrypt
 - i3blocks
 - volumeicon
 - acpi (for battery)
-- mpstat (for cpu usage)
+- sysstat (for cpu usage)
 - rofi
 
 ## Firefox configurations

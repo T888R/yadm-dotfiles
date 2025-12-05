@@ -21,9 +21,6 @@ for_window [class="^.*"] border pixel 4
                           # class                 border  backgr. text    indicator child_border
 for_window [class="^.*"] client.focused          #77dd77 #285577 #ffffff #2e9ef4   #285577
 
-# Zoom notifications show as floating
-# for_window [title="^zoom$" class="[zoom]*"] floating enable
-
 # This font is widely installed, provides lots of unicode glyphs, right-to-left
 # text rendering and scalability on retina/hidpi displays (thanks to pango).
 #font pango:DejaVu Sans Mono 8
@@ -43,6 +40,7 @@ exec --no-startup-id xss-lock -- ~/.config/scripts/lock --nofork
 # NetworkManager is the most popular way to manage wireless networks on Linux,
 # and nm-applet is a desktop environment-independent system tray GUI for it.
 exec --no-startup-id nm-applet
+exec --no-startup-id sleep 5 && volumeicon
 
 exec --no-startup-id blueman-applet
 
@@ -233,14 +231,16 @@ exec_always --no-startup-id picom -b --config ~/.config/picom.conf
 
 # Set wallpaper
 # exec --no-startup-id nitrogen --restore
-exec_always feh --bg-fill ~/.config/wallpapers/canvas_by_roytanck_blue.jpg
+# exec_always feh --bg-fill ~/.config/wallpapers/canvas_by_roytanck_blue.jpg
+exec_always feh --bg-fill ~/.config/wallpapers/kanagawa4k.jpg
 
 # Set scaling of multiple monitors
 # exec xrandr --output HDMI-0 --auto --right-of eDP-1-1 old monitor setting when using HDMI
 # exec_always xrandr --output eDP-1 --mode 2256x1504
-exec_always xrandr --output eDP-1-0 --mode 2256x1504
+exec_always --no-startup-id xrandr --output eDP --mode 2256x1504 --scale 0.75x0.75
+exec_always --no-startup-id xrandr --output eDP-1-1 --mode 2256x1504 
 # exec_always --no-startup-id sleep 1; xrandr --output DisplayPort-1-5 --mode 2560x1440 --rate 180.00 --right-of eDP-1
-exec_always --no-startup-id sleep 1; xrandr --output DisplayPort-9 --mode 2560x1440 --rate 180.00 --right-of eDP-1-0
+exec_always --no-startup-id sleep 1; xrandr --output DisplayPort-9 --mode 2560x1440 --rate 180.00 --right-of eDP-1-1
 
 ## Screenshots
 bindsym Print exec --no-startup-id maim "/home/$USER/Pictures/$(date)"
@@ -251,7 +251,7 @@ bindsym Shift+Print exec --no-startup-id maim --select "/home/$USER/Pictures/$(d
 # bindsym $mod+p exec --no-startup-id flameshot gui
 
 # Easier keybind for flameshot screenshot
-bindsym $mod+p exec /home/t8/flameshot-compress.sh
+bindsym $mod+p exec /home/t8/.local/bin/flameshot-compress.sh
 
 ## Clipboard Screenshots
 bindsym Ctrl+Print exec --no-startup-id maim | xclip -selection clipboard -t image/png
@@ -263,9 +263,6 @@ bindsym $mod+Shift+period exec systemctl suspend
 
 # KDE startup
 exec_always --no-startup-id /usr/lib/kdeconnectd
-
-# Add volume icon to bar
-exec --no-startup-id volumeicon
 
 # Add tap to click prop
 exec --no-startup-id xinput set-prop "PIXA3854:00 093A:0274 Touchpad" "libinput Tapping Enabled" 1

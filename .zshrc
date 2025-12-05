@@ -28,10 +28,21 @@ export PATH=$PATH:$HOME/.local/bin
 
 export PATH=$PATH:$HOME/.dotnet/tools
 
-export TERMINAL="kitty"
+export TERMINAL="ghostty"
 
 alias air='~/go/bin/air'
 
+alias vim="/bin/nvim"
+
 eval "$(starship init zsh)"
+eval "$(zoxide init zsh)"
 
 . "$HOME/.local/share/../bin/env"
+
+# pnpm
+export PNPM_HOME="/home/t8/.local/share/pnpm"
+case ":$PATH:" in
+  *":$PNPM_HOME:"*) ;;
+  *) export PATH="$PNPM_HOME:$PATH" ;;
+esac
+# pnpm end
