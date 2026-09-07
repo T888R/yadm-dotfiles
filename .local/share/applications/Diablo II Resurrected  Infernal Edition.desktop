@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Diablo II: Resurrected – Infernal Edition
+Comment=Play this game on Steam
+Exec=steam steam://rungameid/2536520
+Icon=steam_icon_2536520
+Terminal=false
+Type=Application
+Categories=Game;

@@ -68,7 +68,10 @@ return {
 
         local fname = vim.api.nvim_buf_get_name(bufnr)
         root_file_patterns = insert_package_json(root_file_patterns, 'eslintConfig', fname)
-        on_dir(vim.fs.dirname(vim.fs.find(root_file_patterns, { path = fname, upward = true })[1]))
+        local found = vim.fs.find(root_file_patterns, { path = fname, upward = true })[1]
+        if found then
+            on_dir(vim.fs.dirname(found))
+        end
     end,
     -- Refer to https://github.com/Microsoft/vscode-eslint#settings-options for documentation.
     settings = {

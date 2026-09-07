@@ -1,0 +1,21 @@
+[Presets]
+lastLoadedInputPreset=Voiceover processing
+
+[StreamInputs]
+inputDevice=alsa_input.pci-0000_c1_00.6.analog-stereo
+mostUsedPresets=Voiceover processing
+plugins=rnnoise#0,filter#0,filter#2,filter#1,filter#3
+usedPresets=Voiceover processing:2
+visiblePage=pluginsPage
+visiblePlugin=filter#0
+
+[StreamOutputs]
+outputDevice=alsa_output.pci-0000_c1_00.6.analog-stereo
+visiblePage=pluginsPage
+
+[Window]
+height=1216
+visiblePage=inputPage
+visiblePipeWirePage=testSignalsPage
+visiblePresetSheetPage=communityPage
+width=1900

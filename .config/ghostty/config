@@ -50,7 +50,7 @@ theme = Catppuccin Mocha
 
 confirm-close-surface = false
 
-keybind = ctrl+w=close_surface
+keybind = ctrl+q=close_surface
 
 keybind = ctrl+shift+h=goto_split:left
 keybind = ctrl+shift+l=goto_split:right

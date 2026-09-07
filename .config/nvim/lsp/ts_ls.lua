@@ -10,7 +10,21 @@ return {
         'typescriptreact',
         'typescript.tsx',
     },
-    root_markers = { 'tsconfig.json', 'jsconfig.json', 'package.json', '.git' },
+    -- Skip Deno files (Supabase edge functions) - they use the Deno global which
+    -- ts_ls doesn't recognize. Those files are handled exclusively by denols.
+    -- Not calling on_dir() prevents ts_ls from starting on those buffers.
+    root_dir = function(bufnr, on_dir)
+        local fname = vim.api.nvim_buf_get_name(bufnr)
+        if fname:match('supabase/functions/')
+            or fname:match('diagnose%-tokens%.ts')
+            or fname:match('test_investment_query%.ts') then
+            return
+        end
+        local root = vim.fs.root(fname, { 'tsconfig.json', 'jsconfig.json', 'package.json', '.git' })
+        if root then
+            on_dir(root)
+        end
+    end,
     handlers = {
         -- handle rename request for certain code actions like extracting functions / types
         ['_typescript.rename'] = function(_, result, ctx)
@@ -26,10 +40,10 @@ return {
             return vim.NIL
         end,
     },
-    on_attach = function(client)
+    on_attach = function(client, bufnr)
         -- ts_ls provides `source.*` code actions that apply to the whole file. These only appear in
         -- `vim.lsp.buf.code_action()` if specified in `context.only`.
-        vim.api.nvim_buf_create_user_command(0, 'LspTypescriptSourceAction', function()
+        vim.api.nvim_buf_create_user_command(bufnr, 'LspTypescriptSourceAction', function()
             local source_actions = vim.tbl_filter(function(action)
                 return vim.startswith(action, 'source.')
             end, client.server_capabilities.codeActionProvider.codeActionKinds)

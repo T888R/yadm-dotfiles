@@ -1,0 +1,9 @@
+[Unit]
+Description=Graphical session marker (keeps graphical-session.target alive)
+BindsTo=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/true
+RemainAfterExit=yes

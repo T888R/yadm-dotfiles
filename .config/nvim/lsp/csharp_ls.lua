@@ -8,14 +8,16 @@
 ---
 --- The preferred way to install csharp-ls is with `dotnet tool install --global csharp-ls`.
 
-local util = require 'lspconfig.util'
-
 return {
     cmd = { 'csharp-ls' },
     root_dir = function(bufnr, on_dir)
         local fname = vim.api.nvim_buf_get_name(bufnr)
-        on_dir(util.root_pattern '*.sln' (fname) or util.root_pattern '*.slnx' (fname) or
-        util.root_pattern '*.csproj' (fname))
+        local found = vim.fs.find(function(name)
+            return name:match('%.sln$') or name:match('%.slnx$') or name:match('%.csproj$')
+        end, { upward = true, path = fname })[1]
+        if found then
+            on_dir(vim.fs.dirname(found))
+        end
     end,
     filetypes = { 'cs' },
     init_options = {

@@ -1,0 +1,7 @@
+[sie][Compressor#0]
+bypass=true
+hpfFrequency=80
+hpfMode=2
+lpfFrequency=10000
+lpfMode=2
+makeup=6

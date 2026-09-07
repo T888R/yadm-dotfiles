@@ -1,0 +1,2 @@
+#!/bin/sh
+feh --no-fehbg --bg-fill '/home/t8/.config/wallpapers/forestsceneryupscaled.png' 

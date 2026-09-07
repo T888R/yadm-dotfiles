@@ -28,6 +28,7 @@ for_window [class="^.*"] client.focused          #77dd77 #285577 #ffffff #2e9ef4
 # Start XDG autostart .desktop files using dex. See also
 # https://wiki.archlinux.org/index.php/XDG_Autostart
 exec --no-startup-id dex --autostart --environment i3
+exec --no-startup-id systemctl --user start graphical-session-marker.service
 
 # The combination of xss-lock, nm-applet and pactl is a popular choice, so
 # they are included here as an example. Modify as you see fit.
@@ -35,7 +36,9 @@ exec --no-startup-id dex --autostart --environment i3
 # xss-lock grabs a logind suspend inhibit lock and will use i3lock to lock the
 # screen before suspend. Use loginctl lock-session to lock your screen.
 # exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock -c 000000 --nofork 
-exec --no-startup-id xss-lock -- ~/.config/scripts/lock --nofork
+exec --no-startup-id xss-lock --transfer-sleep-lock -- ~/.config/scripts/lock --nofork
+exec --no-startup-id xset s 3600
+exec --no-startup-id xset dpms 3600 3600 3600
 
 # NetworkManager is the most popular way to manage wireless networks on Linux,
 # and nm-applet is a desktop environment-independent system tray GUI for it.
@@ -232,15 +235,25 @@ exec_always --no-startup-id picom -b --config ~/.config/picom.conf
 # Set wallpaper
 # exec --no-startup-id nitrogen --restore
 # exec_always feh --bg-fill ~/.config/wallpapers/canvas_by_roytanck_blue.jpg
-exec_always feh --bg-fill ~/.config/wallpapers/kanagawa4k.jpg
+
+# exec_always feh --bg-fill ~/.config/wallpapers/kanagawa4k.jpg
+
+exec_always feh --bg-fill ~/.config/wallpapers/forestsceneryupscaled.png
+
+# exec_always feh --bg-fill ~/.config/wallpapers/flowerscenery.jpg
+# exec_always feh --bg-fill ~/.config/wallpapers/mountainscenery.jpg
+# exec_always feh --bg-fill ~/.config/wallpapers/oceanscenery.jpg
+# exec_always feh --bg-fill ~/.config/wallpapers/howlandsophie.jpg
 
 # Set scaling of multiple monitors
 # exec xrandr --output HDMI-0 --auto --right-of eDP-1-1 old monitor setting when using HDMI
 # exec_always xrandr --output eDP-1 --mode 2256x1504
 exec_always --no-startup-id xrandr --output eDP --mode 2256x1504 --scale 0.75x0.75
-exec_always --no-startup-id xrandr --output eDP-1-1 --mode 2256x1504 
+exec_always --no-startup-id xrandr --output eDP-1-0 --mode 2256x1504 
+# exec_always --no-startup-id xrandr --output eDP-1-1 --mode 2256x1504 
 # exec_always --no-startup-id sleep 1; xrandr --output DisplayPort-1-5 --mode 2560x1440 --rate 180.00 --right-of eDP-1
-exec_always --no-startup-id sleep 1; xrandr --output DisplayPort-9 --mode 2560x1440 --rate 180.00 --right-of eDP-1-1
+# exec_always --no-startup-id sleep 1; xrandr --output DisplayPort-8 --mode 2560x1440 --rate 180.00 --right-of eDP-1-0
+exec_always --no-startup-id sh -c 'sleep 1; xrandr --output DisplayPort-8 --mode 2560x1440 --rate 180.00 --right-of eDP-1-1 || xrandr --output DisplayPort-8 --mode 2560x1440 --rate 180.00 --right-of eDP-1-0'
 
 ## Screenshots
 bindsym Print exec --no-startup-id maim "/home/$USER/Pictures/$(date)"

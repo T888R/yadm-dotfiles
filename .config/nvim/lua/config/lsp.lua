@@ -9,9 +9,11 @@
 
 vim.lsp.enable({
 	"astro",
+	"denols",
 	"eslint",
 	"gopls",
 	"lua_ls",
 	"tailwindcss",
-	"ts_ls"
+	"ts_ls",
+	"basedpyright"
 })

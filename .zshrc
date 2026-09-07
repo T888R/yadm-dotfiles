@@ -46,3 +46,6 @@ case ":$PATH:" in
   *) export PATH="$PNPM_HOME:$PATH" ;;
 esac
 # pnpm end
+. "/home/t8/.deno/env"
+
+export DOCKER_HOST=unix://$HOME/.docker/desktop/docker.sock

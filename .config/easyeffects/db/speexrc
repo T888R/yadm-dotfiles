@@ -1,0 +1,4 @@
+[sie][Speex#0]
+bypass=true
+enableAgc=true
+enableDereverb=true

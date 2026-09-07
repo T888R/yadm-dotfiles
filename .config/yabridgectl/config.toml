@@ -1,0 +1,11 @@
+plugin_dirs = [
+    '/home/t8/.var/app/com.usebottles.bottles/data/bottles/bottles/Audio/drive_c/Program Files/Common Files/VST3',
+    '/home/t8/.vst',
+]
+vst2_location = 'centralized'
+no_verify = false
+blacklist = []
+
+[last_known_config]
+wine_version = 'wine-10.16'
+yabridge_host_hash = 8198195544578553699

@@ -1,0 +1,19 @@
+[Default Applications]
+x-scheme-handler/mailto=thorium-browser.desktop
+image/png=feh.desktop
+image/jpeg=feh.desktop
+image/gif=feh.desktop
+image/bmp=feh.desktop
+image/webp=feh.desktop
+image/svg+xml=feh.desktop
+image/tiff=feh.desktop
+image/x-xpixmap=feh.desktop
+image/x-portable-pixmap=feh.desktop
+image/x-portable-bitmap=feh.desktop
+text/html=brave-browser.desktop
+
+[Added Associations]
+image/jpeg=feh.desktop;
+image/png=feh.desktop;
+text/html=nvim.desktop;firefox.desktop;brave-browser.desktop;
+image/svg+xml=org.inkscape.Inkscape.desktop;

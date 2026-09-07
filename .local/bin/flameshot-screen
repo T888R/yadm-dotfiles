@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Capture the screen containing the cursor using flameshot."""
+import subprocess
+import sys
+import ctypes
+import ctypes.util
+
+def get_cursor_screen():
+    # Get cursor position via libX11
+    x11 = ctypes.cdll.LoadLibrary("libX11.so.6")
+    x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    x11.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+    x11.XDefaultRootWindow.restype = ctypes.c_ulong
+    x11.XQueryPointer.argtypes = [ctypes.c_void_p, ctypes.c_ulong,
+        ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong),
+        ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int),
+        ctypes.POINTER(ctypes.c_uint)]
+    x11.XQueryPointer.restype = ctypes.c_int
+    x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
+    x11.XCloseDisplay.restype = ctypes.c_int
+
+    display = x11.XOpenDisplay(None)
+    if not display:
+        return 0  # fallback to screen 0
+
+    root = x11.XDefaultRootWindow(display)
+
+    class XEvent(ctypes.Structure):
+        pass
+
+    root_x = ctypes.c_int()
+    root_y = ctypes.c_int()
+    win_x = ctypes.c_int()
+    win_y = ctypes.c_int()
+    mask = ctypes.c_uint()
+    root_ret = ctypes.c_ulong()
+    child_ret = ctypes.c_ulong()
+
+    x11.XQueryPointer(
+        display, root,
+        ctypes.byref(root_ret), ctypes.byref(child_ret),
+        ctypes.byref(root_x), ctypes.byref(root_y),
+        ctypes.byref(win_x), ctypes.byref(win_y),
+        ctypes.byref(mask)
+    )
+    x11.XCloseDisplay(display)
+
+    x, y = root_x.value, root_y.value
+
+    # Parse xrandr output to find which screen contains (x,y)
+    result = subprocess.run(
+        ["xrandr", "--query"],
+        capture_output=True, text=True
+    )
+
+    screen = 0
+    for line in result.stdout.splitlines():
+        # Lines like: "DisplayPort-8 connected 2560x1440+2256+0"
+        if " connected" in line or " connected primary" in line:
+            parts = line.split()
+            # Find the geometry part (contains x and +)
+            for part in parts:
+                if "x" in part and "+" in part:
+                    # Parse WxH+X+Y
+                    try:
+                        geo, pos = part.split("+", 1)
+                        w, h = geo.split("x")
+                        offset_x, offset_y = pos.split("+")
+                        w, h = int(w), int(h)
+                        offset_x, offset_y = int(offset_x), int(offset_y)
+                        if offset_x <= x < offset_x + w and offset_y <= y < offset_y + h:
+                            return screen
+                        screen += 1
+                    except ValueError:
+                        pass
+
+    return 0  # fallback
+
+if __name__ == "__main__":
+    screen_num = get_cursor_screen()
+    args = ["flameshot", "screen", "-n", str(screen_num)] + sys.argv[1:]
+    subprocess.run(args)
