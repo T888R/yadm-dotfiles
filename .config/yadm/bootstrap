@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# yadm bootstrap — post-clone recovery for this machine.
+# Usage: `yadm bootstrap`. Safe to re-run.
+# Assumptions: `yadm decrypt` already ran (keys in place),
+#              package lists live in ~/.config/package-lists/.
+
+C_G='\033[0;32m'; C_Y='\033[1;33m'; C_R='\033[0;31m'; C_0='\033[0m'
+msg()  { printf "${C_G}>>${C_0} %s\n" "$*"; }
+warn() { printf "${C_Y}>>${C_0} %s\n" "$*"; }
+fail() { printf "${C_R}>>${C_0} %s\n" "$*"; }
+die()  { fail "$*"; exit 1; }
+
+LISTS="$HOME/.config/package-lists"
+[ -d "$LISTS" ] || die "No $LISTS found — nothing to install."
+
+# --- sanity: keys restored? ---
+[ -f "$HOME/.ssh/id_ed25519" ] || warn "No SSH key in ~/.ssh — did 'yadm decrypt' happen?"
+
+# --- native (repo) packages --------------------------------------------------
+if [ -s "$LISTS/packages.txt" ] && command -v pacman >/dev/null 2>&1; then
+	msg "Installing native packages…"
+	mapfile -t avail < <(pacman -Slq | sort -u)
+	native=()
+	while read -r pkg; do
+		[ -z "$pkg" ] && continue
+		if grep -qxF -- "$pkg" <(printf '%s\n' "${avail[@]}"); then
+			native+=("$pkg")
+		else
+			warn "not in repos (AUR?): $pkg"
+		fi
+	done < "$LISTS/packages.txt"
+	sudo pacman -S --needed "${native[@]}" || warn "pacman batch failed — run manually"
+fi
+
+# --- foreign / AUR packages ---------------------------------------------------
+if [ -s "$LISTS/packages-foreign.txt" ]; then
+	helper=""
+	for h in yay paru trizen pacaur; do
+		command -v "$h" >/dev/null 2>&1 && { helper="$h"; break; }
+	done
+	if [ -n "$helper" ]; then
+		msg "Installing AUR packages via $helper…"
+		"$helper" -S --needed - < "$LISTS/packages-foreign.txt" \
+			|| warn "Some AUR packages failed — retry manually:
+     $helper -S --needed - < $LISTS/packages-foreign.txt"
+	else
+		warn "No AUR helper found. After installing one (e.g. yay), run:"
+		echo "    $helper -S --needed - < $LISTS/packages-foreign.txt"
+	fi
+fi
+
+# --- flatpak apps --------------------------------------------------------------
+if command -v flatpak >/dev/null 2>&1 && [ -s "$LISTS/packages-flatpak.txt" ]; then
+	msg "Installing flatpak apps…"
+	while read -r app; do
+		[ -z "$app" ] && continue
+		flatpak install --noninteractive --or-update "$app" \
+			|| warn "flatpak failed: $app"
+	done < "$LISTS/packages-flatpak.txt"
+fi
+
+# --- login shell ----------------------------------------------------------------
+if command -v zsh >/dev/null 2>&1; then
+	cur="$(getent passwd "$USER" | cut -d: -f7)"
+	if [ "$cur" != "$(command -v zsh)" ]; then
+		msg "Setting zsh as login shell…"
+		chsh -s "$(command -v zsh)" || warn "chsh failed"
+	fi
+fi
+
+msg "Bootstrap complete. Re-login for shell/PATH changes."
