@@ -2,12 +2,10 @@
 lastLoadedInputPreset=Voiceover processing
 
 [StreamInputs]
-inputDevice=alsa_input.pci-0000_c1_00.6.analog-stereo
+inputDevice=alsa_input.usb-RME_Fireface_UCX_II__24069667__4D4015E4665F0C8-00.pro-input-0
 mostUsedPresets=Voiceover processing
-plugins=rnnoise#0,filter#0,filter#2,filter#1,filter#3
 usedPresets=Voiceover processing:2
 visiblePage=pluginsPage
-visiblePlugin=filter#0
 
 [StreamOutputs]
 outputDevice=alsa_output.pci-0000_c1_00.6.analog-stereo

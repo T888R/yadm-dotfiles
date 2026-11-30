@@ -1,0 +1,194 @@
+#!/bin/bash
+# i3blocks: IP address plus live throughput of the default-route interface.
+#
+# Designed for interval=persist: one long-lived process instead of a fresh
+# bash + ip + awk + date + bc pipeline on every tick. A tick is pure bash
+# builtins reading /proc and /sys -- a handful of syscalls, no fork. The
+# address is re-resolved only every IP_EVERY ticks, which is the one place
+# this script spawns anything.
+#
+# Needs markup=pango in i3blocks.conf (the persist protocol has no colour
+# line: every line of output is the block's full_text).
+#
+# Environment:
+#   NET_TICK       seconds between samples (default 5)
+#   NET_IP_EVERY   re-resolve the IP every Nth tick (default 6)
+#   NET_UNITS      bits -> Mb/s (default), bytes -> MiB/s
+#   NET_RATE_COLOR pango colour for the rates (default #888888)
+#   BLOCK_INSTANCE pin to an interface instead of following the default route
+
+TICK=${NET_TICK:-5}
+IP_EVERY=${NET_IP_EVERY:-6}
+[[ ${NET_UNITS:-bits} == bytes ]] && BITS=0 || BITS=1
+RATE_COLOR=${NET_RATE_COLOR:-#888888}
+DOWN_COLOR=${NET_DOWN_COLOR:-#FF5555}
+PINNED=$BLOCK_INSTANCE
+
+# Under i3blocks our stdin is a pipe that a click writes the button number
+# to, so reading it with a timeout is both the tick and the click channel.
+# Standalone (tty, or no stdin) fall back to a fifo held open read-write:
+# read(2) then blocks for the timeout instead of hitting EOF.
+USE_STDIN=0
+NAP_FD=
+if [[ -p /dev/stdin ]]; then
+	USE_STDIN=1
+else
+	napfifo="${XDG_RUNTIME_DIR:-/tmp}/.i3blocks-netspeed.$$"
+	if mkfifo "$napfifo" 2>/dev/null && exec 3<>"$napfifo" 2>/dev/null; then
+		NAP_FD=1
+	fi
+	rm -f "$napfifo"
+fi
+
+on_click() {
+	case $1 in
+	3) # right click: copy the address, as the stock iface blocklet does.
+		# No -q: that runs xclip in the foreground and would wedge this
+		# loop. setsid outlives a block restart, which would otherwise
+		# take the selection owner down with it and empty the clipboard.
+		[[ -n $IPADDR ]] && command -v xclip >/dev/null &&
+			printf '%s' "$IPADDR" | setsid xclip -se c >/dev/null 2>&1
+		;;
+	1) # left click: forget the cached address so the next tick re-resolves
+		last_iface=
+		;;
+	esac
+}
+
+# Sleep one tick, servicing any clicks that arrive meanwhile. A click does
+# not shorten the sampling window: resampling after a fraction of a second
+# would just print noise.
+nap() {
+	local line rc
+	while :; do
+		if ((USE_STDIN)); then
+			IFS= read -r -t "$TICK" line
+			rc=$?
+			((rc > 128)) && return 0 # timed out: normal tick
+			if ((rc == 0)); then
+				on_click "$line"
+				continue
+			fi
+			USE_STDIN=0 # stdin closed; stop timing off it
+		fi
+		if [[ -n $NAP_FD ]]; then
+			read -r -t "$TICK" -u 3 _
+		else
+			sleep "$TICK"
+		fi
+		return 0
+	done
+}
+
+# Interface carrying the default route, straight from /proc/net/route so that
+# following a route change (ethernet -> wifi -> full-tunnel VPN) costs no
+# process. Destination 00000000 is the default route; lowest metric wins.
+find_iface() {
+	local iface dest gw flags refcnt use metric best= bestm=
+	if [[ -n $PINNED ]]; then
+		IFACE=$PINNED
+		return
+	fi
+	{
+		read -r _ # header
+		while read -r iface dest gw flags refcnt use metric _; do
+			[[ $dest == 00000000 ]] || continue
+			if [[ -z $bestm ]] || ((metric < bestm)); then
+				bestm=$metric
+				best=$iface
+			fi
+		done
+	} </proc/net/route
+	IFACE=$best
+}
+
+resolve_ip() {
+	local af addr
+	IPADDR=
+	[[ -n $IFACE ]] || return
+	while read -r _ _ af addr _; do
+		[[ $af == inet ]] || continue
+		IPADDR=${addr%%/*}
+		break
+	done < <(ip -4 -o addr show dev "$IFACE" scope global 2>/dev/null)
+}
+
+# bytes/sec -> fixed-width human string in FMT, integer math only.
+fmt() {
+	local v=$1 unit=B div=1024
+	if ((BITS)); then
+		v=$((v * 8))
+		unit=b
+		div=1000
+	fi
+	local k=$div m=$((div * div)) g=$((div * div * div))
+	if ((v >= g)); then
+		printf -v FMT '%d.%dG' $((v / g)) $((v % g * 10 / g))
+	elif ((v >= m)); then
+		printf -v FMT '%d.%dM' $((v / m)) $((v % m * 10 / m))
+	elif ((v >= k)); then
+		printf -v FMT '%dk' $((v / k))
+	else
+		printf -v FMT '%d%s' "$v" "$unit"
+	fi
+}
+
+say_rates() { # $1 = label text (IP or iface), $2 = down, $3 = up
+	printf '%s <span foreground="%s">↓%6s ↑%6s</span>\n' \
+		"$1" "$RATE_COLOR" "$2" "$3"
+}
+
+tickcount=0
+last_iface=
+prev_rx=0 prev_tx=0 prev_t=0
+
+while :; do
+	find_iface
+
+	if [[ -z $IFACE || ! -r /sys/class/net/$IFACE/statistics/rx_bytes ]]; then
+		printf '<span foreground="%s">no route</span>\n' "$DOWN_COLOR"
+		last_iface= IPADDR=
+		tickcount=0
+		nap
+		continue
+	fi
+
+	read -r operstate </sys/class/net/"$IFACE"/operstate
+	if [[ $operstate != up && $operstate != unknown ]]; then
+		printf '<span foreground="%s">%s %s</span>\n' \
+			"$DOWN_COLOR" "$IFACE" "$operstate"
+		last_iface= IPADDR=
+		tickcount=0
+		nap
+		continue
+	fi
+
+	# Re-resolve on interface change, then only periodically: DHCP leases and
+	# VPN flaps do change the address, but not every few seconds.
+	if [[ $IFACE != "$last_iface" ]] || ((tickcount % IP_EVERY == 0)); then
+		resolve_ip
+	fi
+
+	read -r rx </sys/class/net/"$IFACE"/statistics/rx_bytes
+	read -r tx </sys/class/net/"$IFACE"/statistics/tx_bytes
+	now=$EPOCHSECONDS
+
+	if [[ $IFACE == "$last_iface" ]] && ((now > prev_t)); then
+		elapsed=$((now - prev_t))
+		# 64-bit counters in practice, but they do reset on driver reload.
+		((rx >= prev_rx)) && rx_rate=$(((rx - prev_rx) / elapsed)) || rx_rate=0
+		((tx >= prev_tx)) && tx_rate=$(((tx - prev_tx) / elapsed)) || tx_rate=0
+		fmt "$rx_rate"
+		down=$FMT
+		fmt "$tx_rate"
+		say_rates "${IPADDR:-$IFACE}" "$down" "$FMT"
+	else
+		# First sample after start or a route change: no baseline to diff yet.
+		say_rates "${IPADDR:-$IFACE}" - -
+	fi
+
+	last_iface=$IFACE
+	prev_rx=$rx prev_tx=$tx prev_t=$now
+	((tickcount++))
+	nap
+done

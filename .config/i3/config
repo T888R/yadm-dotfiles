@@ -38,7 +38,10 @@ exec --no-startup-id systemctl --user start graphical-session-marker.service
 # exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock -c 000000 --nofork 
 exec --no-startup-id xss-lock --transfer-sleep-lock -- ~/.config/scripts/lock --nofork
 exec --no-startup-id xset s 3600
-exec --no-startup-id xset dpms 3600 3600 3600
+exec --no-startup-id xset -dpms
+# 2026-10-28: DPMS deep sleep disabled - dcn32 REG_WAIT hang on RX 7800 XT when
+# displays power down after idle; i3lock clock freezes and session is unrecoverable.
+# See doc: dmesg "amdgpu ... REG_WAIT timeout ... dcn32_program_compbuf_size"
 
 # NetworkManager is the most popular way to manage wireless networks on Linux,
 # and nm-applet is a desktop environment-independent system tray GUI for it.
@@ -248,12 +251,14 @@ exec_always feh --bg-fill ~/.config/wallpapers/forestsceneryupscaled.png
 # Set scaling of multiple monitors
 # exec xrandr --output HDMI-0 --auto --right-of eDP-1-1 old monitor setting when using HDMI
 # exec_always xrandr --output eDP-1 --mode 2256x1504
-exec_always --no-startup-id xrandr --output eDP --mode 2256x1504 --scale 0.75x0.75
-exec_always --no-startup-id xrandr --output eDP-1-0 --mode 2256x1504 
+# 2026-10-13: disabled - xrandr mode-set segfaults Xorg in amdgpu_drv (RRCrtcSet);
+# see ~/.local/share/xorg/Xorg.0.log and coredumpctl. Re-enable after driver fix.
+# exec_always --no-startup-id xrandr --output eDP --mode 2256x1504 --scale 0.75x0.75
+# exec_always --no-startup-id xrandr --output eDP-1-0 --mode 2256x1504
 # exec_always --no-startup-id xrandr --output eDP-1-1 --mode 2256x1504 
 # exec_always --no-startup-id sleep 1; xrandr --output DisplayPort-1-5 --mode 2560x1440 --rate 180.00 --right-of eDP-1
 # exec_always --no-startup-id sleep 1; xrandr --output DisplayPort-8 --mode 2560x1440 --rate 180.00 --right-of eDP-1-0
-exec_always --no-startup-id sh -c 'sleep 1; xrandr --output DisplayPort-8 --mode 2560x1440 --rate 180.00 --right-of eDP-1-1 || xrandr --output DisplayPort-8 --mode 2560x1440 --rate 180.00 --right-of eDP-1-0'
+# exec_always --no-startup-id sh -c 'sleep 1; xrandr --output DisplayPort-8 --mode 2560x1440 --rate 180.00 --right-of eDP-1-1 || xrandr --output DisplayPort-8 --mode 2560x1440 --rate 180.00 --right-of eDP-1-0'
 
 ## Screenshots
 bindsym Print exec --no-startup-id maim "/home/$USER/Pictures/$(date)"

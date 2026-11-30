@@ -42,6 +42,7 @@ dunst
 easyeffects
 efibootmgr
 egpu-switcher
+ethtool
 eza
 feh
 ffmpeg
@@ -63,9 +64,10 @@ go
 gst-plugin-pipewire
 gtk-engine-murrine
 gvfs
+gvfs-smb
 hdf5
 helvum
-herdr
+herdr-bin
 htop
 hypridle
 hyprland
@@ -156,6 +158,7 @@ steam
 supercollider
 sysstat
 systemd-resolvconf
+tcpdump
 tesseract
 tesseract-data-eng
 thorium-browser-avx2-bin

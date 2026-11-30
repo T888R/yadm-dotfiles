@@ -1,0 +1,12 @@
+[Unit]
+Description=Backup Arch system + code to ServerData NAS
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=t8
+Group=t8
+ExecStart=/home/t8/.config/backup/serverdata-backup.sh
+Nice=10
+IOSchedulingClass=idle

@@ -14,6 +14,7 @@ vim.lsp.enable({
 	"gopls",
 	"lua_ls",
 	"tailwindcss",
+	"ts_gas",
 	"ts_ls",
 	"basedpyright"
 })

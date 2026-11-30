@@ -1,0 +1,12 @@
+[Unit]
+Description=Ableton Link session anchor (ableton-linux)
+After=default.target
+X-AbletonLinuxOwned=true
+
+[Service]
+ExecStart="/home/t8/.local/share/ableton-wine/ableton-linkd" --linger 0
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

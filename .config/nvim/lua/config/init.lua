@@ -1,4 +1,5 @@
 require("config.set")
+require("config.filetype")
 require("config.remap")
 require("config.autocmd")
 require("config.lsp")

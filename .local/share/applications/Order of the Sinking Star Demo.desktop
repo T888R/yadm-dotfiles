@@ -1,8 +1,0 @@
-[Desktop Entry]
-Name=Order of the Sinking Star Demo
-Comment=Play this game on Steam
-Exec=steam steam://rungameid/4597250
-Icon=steam_icon_4597250
-Terminal=false
-Type=Application
-Categories=Game;

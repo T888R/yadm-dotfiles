@@ -30,6 +30,15 @@ hl.monitor({
     bitdepth = 10,
 })
 
+-- Directly below DP-9 (DP-9 is 2560x1440 at 1920x0, so its bottom edge is y=1440).
+-- Scale 1 keeps this at 1920x1080 logical, centered under DP-9: 1920 + (2560-1920)/2 = 2240.
+hl.monitor({
+    output   = "HDMI-A-1",
+    mode     = "1920x1080@60",
+    position = "2240x1440",
+    scale    = 1,
+})
+
 -- hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 -- hl.monitor({ output = "DP-3", mode = "2560x1440@120", position = "auto", scale = 1 })
 
@@ -150,6 +159,16 @@ hl.config({
 hl.config({
     animations = {
         enabled = true,
+    },
+})
+
+-- DP-9 is bitdepth 10 with an HDR/BT2020-capable EDID, so cm_auto_hdr (default 1)
+-- flips the output into HDR PQ whenever a window goes fullscreen on it. That costs a
+-- modeset (the black flash) and then maps SDR content through a PQ transfer function,
+-- which is the washed-out look. 0 keeps the output in sRGB. See Hyprland #16848.
+hl.config({
+    render = {
+        cm_auto_hdr = 0,
     },
 })
 

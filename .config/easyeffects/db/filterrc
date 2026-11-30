@@ -1,4 +1,5 @@
 [sie][Filter#0]
+bypass=true
 decramp=1
 frequency=60
 gain=10

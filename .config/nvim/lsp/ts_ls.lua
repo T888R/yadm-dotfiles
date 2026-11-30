@@ -1,4 +1,6 @@
 -- https://github.com/neovim/nvim-lspconfig/blob/master/lsp/ts_ls.lua
+local typescript = require('config.typescript')
+
 return {
     init_options = { hostInfo = 'neovim' },
     cmd = { 'typescript-language-server', '--stdio' },
@@ -12,12 +14,15 @@ return {
     },
     -- Skip Deno files (Supabase edge functions) - they use the Deno global which
     -- ts_ls doesn't recognize. Those files are handled exclusively by denols.
+    -- Skip Google Apps Script files - they have no tsconfig/package.json and need
+    -- the GAS globals, so they are handled exclusively by ts_gas (lsp/ts_gas.lua).
     -- Not calling on_dir() prevents ts_ls from starting on those buffers.
     root_dir = function(bufnr, on_dir)
         local fname = vim.api.nvim_buf_get_name(bufnr)
         if fname:match('supabase/functions/')
             or fname:match('diagnose%-tokens%.ts')
-            or fname:match('test_investment_query%.ts') then
+            or fname:match('test_investment_query%.ts')
+            or typescript.gas_project_root(fname) then
             return
         end
         local root = vim.fs.root(fname, { 'tsconfig.json', 'jsconfig.json', 'package.json', '.git' })
@@ -25,34 +30,6 @@ return {
             on_dir(root)
         end
     end,
-    handlers = {
-        -- handle rename request for certain code actions like extracting functions / types
-        ['_typescript.rename'] = function(_, result, ctx)
-            local client = assert(vim.lsp.get_client_by_id(ctx.client_id))
-            vim.lsp.util.show_document({
-                uri = result.textDocument.uri,
-                range = {
-                    start = result.position,
-                    ['end'] = result.position,
-                },
-            }, client.offset_encoding)
-            vim.lsp.buf.rename()
-            return vim.NIL
-        end,
-    },
-    on_attach = function(client, bufnr)
-        -- ts_ls provides `source.*` code actions that apply to the whole file. These only appear in
-        -- `vim.lsp.buf.code_action()` if specified in `context.only`.
-        vim.api.nvim_buf_create_user_command(bufnr, 'LspTypescriptSourceAction', function()
-            local source_actions = vim.tbl_filter(function(action)
-                return vim.startswith(action, 'source.')
-            end, client.server_capabilities.codeActionProvider.codeActionKinds)
-
-            vim.lsp.buf.code_action({
-                context = {
-                    only = source_actions,
-                },
-            })
-        end, {})
-    end,
+    handlers = typescript.handlers,
+    on_attach = typescript.on_attach,
 }

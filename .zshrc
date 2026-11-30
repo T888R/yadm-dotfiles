@@ -48,4 +48,7 @@ esac
 # pnpm end
 . "/home/t8/.deno/env"
 
-export DOCKER_HOST=unix://$HOME/.docker/desktop/docker.sock
+# Disabled 2026-10-22: Docker Desktop runs containers inside its own VM, which
+# breaks Containerlab's binding to real host interfaces. Using native
+# docker.service + the "default" context instead. Re-enable only for Desktop.
+# export DOCKER_HOST=unix://$HOME/.docker/desktop/docker.sock
