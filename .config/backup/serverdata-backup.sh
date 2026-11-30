@@ -61,6 +61,18 @@ TODAY="$(date +%F)"
 log "system snapshot $TODAY"
 rssh "mkdir -p '$SYSTEM_DIR/$TODAY'"
 
+# Full-fidelity capture (root-only files incl. shadow, sudoers, crypttab,
+# libvirt VM/network/storage defs). Needs /usr/local/bin/backup-gather plus the
+# matching sudoers rule; without it we degrade to readable-files-only rsync.
+if [ -x /usr/local/bin/backup-gather ] \
+	&& sudo -n /usr/local/bin/backup-gather 2>>"$LOG" \
+		| ssh "${SSH_OPTS[@]}" "$HOST" "cat > '$SYSTEM_DIR/$TODAY/etc-boot.tar.zst'" \
+	&& rssh "test -s '$SYSTEM_DIR/$TODAY/etc-boot.tar.zst'"; then
+	log "full-fidelity etc-boot tar shipped"
+else
+	log "WARN: no sudo gather — /etc limited to readable files (see RESTORE.md ops)"
+fi
+
 LINK_ARGS=()
 if rssh "test -e '$SYSTEM_DIR/latest'"; then
 	LINK_ARGS=(--link-dest)
@@ -69,26 +81,37 @@ fi
 
 for part in etc boot; do
 	src="/$part/"
+	set +e
 	if [ "${#LINK_ARGS[@]}" -gt 0 ]; then
-		rsync -a -e "$RSYNC_SSH" --info=stats1 \
+		rsync -a -e "$RSYNC_SSH" --stats \
 			${LINK_ARGS[0]} "$SYSTEM_DIR/latest/$part" \
 			"$src" "$HOST:$SYSTEM_DIR/$TODAY/$part/" \
-			>> "$LOG" 2>&1 || { log "FAIL: rsync $part"; exit 1; }
+			>> "$LOG" 2>&1
 	else
-		rsync -a -e "$RSYNC_SSH" --info=stats1 \
+		rsync -a -e "$RSYNC_SSH" --stats \
 			"$src" "$HOST:$SYSTEM_DIR/$TODAY/$part/" \
-			>> "$LOG" 2>&1 || { log "FAIL: rsync $part"; exit 1; }
+			>> "$LOG" 2>&1
 	fi
-	log "$part done"
+	rc=$?
+	set -e
+	if [ "$rc" -eq 0 ]; then
+		log "$part done"
+	elif [ "$rc" -eq 23 ] || [ "$rc" -eq 24 ]; then
+		log "WARN: $part partial transfer (rc=$rc) — root-only files covered by tar"
+	else
+		log "FAIL: rsync $part (rc=$rc)"
+		exit 1
+	fi
 done
 
-rssh "cd '$SYSTEM_DIR' && rm -f latest && ln -s '$TODAY' latest && ls -1 | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\$' | sort | head -n -$KEEP | xargs -r rm -rf" \
+# prune old snapshots (portable: BSD head lacks `head -n -N`)
+rssh "cd '$SYSTEM_DIR' && rm -f latest && ln -s '$TODAY' latest && ls -1 | grep -E '^[0-9]{4}-[0-9]{2}-[0-9]{2}\$' | sort | awk -v k=$KEEP '{c[NR]=\$0} END{for(i=1;i<=NR-k;i++) print c[i]}' | xargs -r rm -rf" \
 	|| { log "FAIL: snapshot rotate"; exit 1; }
 log "snapshot rotated (keep $KEEP)"
 
 # ------------------------------------------------------------------ code mirror
 log "mirroring ~/code"
-rsync -a -e "$RSYNC_SSH" --delete --info=stats1 \
+rsync -a -e "$RSYNC_SSH" --delete --stats \
 	--exclude node_modules --exclude .venv --exclude venv \
 	--exclude __pycache__ --exclude .pytest_cache --exclude target \
 	--exclude dist --exclude .turbo --exclude .next --exclude .DS_Store \

@@ -14,13 +14,16 @@ Backup lives on the Mac mini (`nas.lan`, 10.20.30.200), share `ServerData`
 ```
 ServerData/
 ├── arch/
-│   ├── system/<YYYY-MM-DD>/{etc,boot}/   hardlink snapshots, keep 8
-│   ├── system/latest -> <date>           newest snapshot
-│   ├── RESTORE.md                        this file (refreshed each run)
-│   ├── MACHINE-NOTES.md                  kernel/audio/udev/eGPU surgery
-│   └── keys/gpg-key-backup.gpg           passphrase-protected GPG key
-├── code/                                 mirror of ~/code (no node_modules…)
-└── git/yadm-dotfiles.git                 bare repo: dotfiles + encrypted secrets
+│   ├── system/<YYYY-MM-DD>/etc-boot.tar.zst  FULL-fidelity /etc + /boot
+│   │                                         (incl. shadow, sudoers, crypttab,
+│   │                                         libvirt VM defs)
+│   ├── system/<YYYY-MM-DD>/{etc,boot}/       readable mirror for browsing
+│   ├── system/latest -> <date>               newest snapshot
+│   ├── RESTORE.md                            this file (refreshed each run)
+│   ├── MACHINE-NOTES.md                      kernel/audio/udev/eGPU surgery
+│   └── keys/gpg-key-backup.gpg               passphrase-protected GPG key
+├── code/                                     mirror of ~/code (no node_modules…)
+└── git/yadm-dotfiles.git                     bare repo: dotfiles + encrypted secrets
 ```
 
 Same content also mirrored to: GitHub (`T888R/yadm-dotfiles`) and Gitea
@@ -48,12 +51,16 @@ Same content also mirrored to: GitHub (`T888R/yadm-dotfiles`) and Gitea
 
 5. **Restore system files** (adjust `<date>` or use `latest`):
    ```
-   rsync -a /mnt/nas/arch/system/latest/etc/ /mnt/etc/
-   rsync -a /mnt/nas/arch/system/latest/boot/ /mnt/boot/
+   sudo tar --zstd -xpf /mnt/nas/arch/system/latest/etc-boot.tar.zst \
+        --numeric-owner -C /
    ```
-   Includes: fstab, crypttab, modprobe.d, udev rules, NetworkManager profiles
-   (Wi-Fi passwords), libvirt, docker config, pacman config, sshd, custom units
-   (`alsa-after-pipewire.service`).
+   Run as root from the ISO with the new root mounted at `/` (or extract to
+   `/mnt` after adjusting `-C`). This restores /etc and /boot with ownership
+   intact — including `/etc/shadow`, `sudoers`, `crypttab`, NetworkManager
+   profiles (Wi-Fi passwords), libvirt VM/network/storage defs, modprobe.d,
+   udev rules, docker config, sshd, custom units
+   (`alsa-after-pipewire.service`). The `etc/`+`boot/` plain directories next
+   to the tar are a browsable copy of the readable subset only.
 
 6. **Fix identifiers** — fresh formats get new UUIDs:
    - `blkid` the new partitions.
@@ -111,9 +118,13 @@ Same content also mirrored to: GitHub (`T888R/yadm-dotfiles`) and Gitea
 
 ## Scenario B — system broken, disk fine
 
-Boot ISO, mount root (and `/mnt/nas`), rsync `etc/` + `boot/` back over the
-*existing* filesystem, then `arch-chroot` → `mkinitcpio -P` only if kernel
-versions changed. fstab/PARTUUID edits **not needed** (UUIDs unchanged).
+Boot ISO, mount root and `/mnt/nas`, then:
+```
+sudo tar --zstd -xpf /mnt/nas/arch/system/latest/etc-boot.tar.zst \
+     --numeric-owner -C /
+```
+`mkinitcpio -P` in chroot only if kernel versions changed. fstab/PARTUUID
+edits **not needed** (UUIDs unchanged).
 
 ## Ops
 
@@ -121,7 +132,19 @@ versions changed. fstab/PARTUUID edits **not needed** (UUIDs unchanged).
 - Timer: `systemctl status serverdata-backup.timer` (Sun 21:00, Persistent)
 - Log: `~/.local/state/serverdata-backup.log`
 - Retention: 8 dated snapshots of `etc` + `boot`; `code/` is a single mirror.
-- Restore a specific file: `rsync -a /mnt/nas/arch/system/<date>/etc/<path> /etc/<path>`
+- Restore one file from the tar:
+  `tar --zstd -xf etc-boot.tar.zst -O etc/hostname`
+- The script logs `WARN: no sudo gather` when this prerequisite is missing:
+  ```
+  printf '#!/bin/bash\nexec tar -C / --numeric-owner --zstd -cf - etc boot\n' \
+    | sudo tee /usr/local/bin/backup-gather >/dev/null \
+    && sudo chmod 755 /usr/local/bin/backup-gather \
+    && printf 't8 ALL=(root) NOPASSWD: /usr/local/bin/backup-gather\n' \
+      | sudo tee /etc/sudoers.d/t8-backup-gather >/dev/null \
+    && sudo chmod 440 /etc/sudoers.d/t8-backup-gather
+  ```
+  Without it, backups still run but `/etc` only captures world-readable files
+  (the tar is the only artifact with shadow/sudoers/libvirt VM defs).
 
 ## Not backed up (by design)
 
