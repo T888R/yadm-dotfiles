@@ -138,8 +138,30 @@ explicitly:
   `~/Documents`. Note the surrounding audio write-ups in that directory are
   **not** tracked.
 
-`~/.config/brave-flags.conf` is also **not** tracked; its VA-API/eGPU
-measurements apply to ordinary (non-DRM) video only and exist on this disk.
+### Brave VA-API flags — ordinary video only
+
+`~/.config/brave-flags.conf` is tracked in yadm (it sits at the top of
+`.config`, not in a profile dir, so it needs no exception). Contents:
+
+```
+--enable-features=VaapiVideoDecoder,VaapiVideoDecodeLinuxGL
+--disable-features=UseChromeOSDirectVideoDecoder
+```
+
+Measured 2026-12-08: Brave went from 228–548% CPU with `chrome://gpu` Video
+Decode = software, to 88% CPU with Video Decode = HARDWARE. **Non-DRM video
+only** — the Netflix/Widevine path above is unaffected by these.
+
+- The file is the whole mechanism; verified against the running process, there
+  is no companion env var or `.desktop` override. Brave's wrapper reads it with
+  `mapfile`, so the extensive comments in it are safe (unlike Thorium's — see
+  above).
+- Decode lands on the eGPU because it follows the GL device, and the eGPU drives
+  the displays; before that it ran on the iGPU and paid a cross-GPU copy. No
+  flag names a render node, so the file's warning about node numbers
+  renumbering across reboots is a verification aid rather than a breakage risk.
+  As of 2026-12-09: `renderD128` → `0000:c1:00.0` (iGPU), `renderD129` →
+  `0000:64:00.0` (eGPU).
 
 ## Groups (user `t8`)
 
