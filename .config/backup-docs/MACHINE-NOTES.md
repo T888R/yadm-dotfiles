@@ -81,13 +81,65 @@ Fix (verified 2026-12-09) — one line, no comments:
 - Side effects of going native Wayland: the file picker moves to
   xdg-desktop-portal (`~/.config/xdg-desktop-portal/portals.conf` is
   `hyprland;gtk`; the Hyprland backend has no FileChooser, so GTK serves it),
-  and the GPU path changes — recheck `chrome://gpu` Video Decode against the
-  VA-API flags documented in `~/.config/brave-flags.conf`.
+  and the GPU path changes — `chrome://gpu` Video Decode is worth a glance.
+  Do **not** expect VA-API flags to fix DRM playback; see below.
 
-Backup exception: this file lives in a browser profile dir, which RESTORE.md
-excludes by design, so it is tracked in yadm explicitly. `~/.config/brave-flags.conf`
-is **not** tracked — the VA-API/eGPU measurements in its comments exist only on
-this disk.
+### Netflix stutter in Brave — block AV1, not a VA-API problem
+
+VA-API flags do **not** help DRM video. Netflix's key system on Linux is
+`com.widevine.alpha` with `SW_SECURE_DECODE`, which mandates a software decode
+path regardless of flags (measured and written up in
+`~/Documents/fireface-ucx2-linux/CHANGES-AND-PERSISTENCE.md`, "What is left is
+not an audio problem"). Netflix now serves AV1, and 1080p AV1 in software
+(dav1d) loaded this machine enough to disrupt audio on *every* output device —
+which is what sent me through the whole Fireface/PipeWire investigation. The
+audio stack was never the cause.
+
+The fix is a userscript that refuses AV1 probes so Netflix falls back to VP9,
+which is in the CDM's codec list and far cheaper in software:
+
+```
+~/Documents/fireface-ucx2-linux/netflix-block-av1.user.js   (tracked in yadm)
+```
+
+Measured, same title, same CDM 4.10.3112.0:
+
+| Browser | Dropped frames |
+|---|---|
+| Brave / Chromium 158 | 20 of 4262 → audible stutter |
+| Thorium / Chromium 138 | 2 of 742 → clean |
+
+Install in Brave via **Violentmonkey** (`jinjaccalgkegednnccohejagnlnfdag`,
+2.50.0 at time of writing — already installed, with this script loaded):
+
+1. Add Violentmonkey from the Chrome Web Store.
+2. **Enable `Allow User Scripts`** at `chrome://extensions/?id=jinjaccalgkegednnccohejagnlnfdag`
+   → Details. Violentmonkey is Manifest V3 and requests the `userScripts`
+   permission, so from Chromium 138 this per-extension toggle replaced the old
+   global Developer Mode switch. **New installs default to off, and the failure
+   is silent** — the dashboard opens, the script is listed and enabled, and
+   nothing runs (`chrome.userScripts` is simply `undefined`). This is the step
+   to check first after any reinstall or profile rebuild.
+3. Violentmonkey dashboard → **+** → paste the file contents → save.
+4. Verify: reload Netflix, `Ctrl+Shift+Alt+D`, Video Track codec should read
+   `vp09.*` rather than `av01.*`. The script also logs
+   `[block-av1] AV1 probes refused so far: N` to the console after 8 s.
+
+Scope note: Hulu and Crunchyroll were clean without this; only Netflix needed
+it. Tampermonkey works too, same toggle requirement.
+
+### Backup exceptions for the two files above
+
+Both live in trees RESTORE.md excludes by design, so they are tracked in yadm
+explicitly:
+
+- `~/.config/thorium/thorium-flags.conf` — inside a browser profile dir.
+- `~/Documents/fireface-ucx2-linux/netflix-block-av1.user.js` — inside
+  `~/Documents`. Note the surrounding audio write-ups in that directory are
+  **not** tracked.
+
+`~/.config/brave-flags.conf` is also **not** tracked; its VA-API/eGPU
+measurements apply to ordinary (non-DRM) video only and exist on this disk.
 
 ## Groups (user `t8`)
 

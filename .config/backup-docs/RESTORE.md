@@ -152,7 +152,13 @@ Browser profiles, `~/.cache`, Steam/game data, Wine prefixes beyond Ableton
 config, VM images (`/var/lib/libvirt`), docker images/volumes, `~/Documents`
 and other bulk user data — keep those in TimeMachine or another scheme.
 
-One exception inside a browser profile: `~/.config/thorium/thorium-flags.conf`
-is tracked in yadm, because Thorium's Wayland flag has to live in the profile
-dir (MACHINE-NOTES.md → Desktop (Hyprland) / browsers). Restoring the profile
-is not wanted; restoring that one file is.
+Two single-file exceptions are tracked in yadm anyway, because they are small,
+hand-made and hard to reconstruct (both explained in MACHINE-NOTES.md →
+Desktop (Hyprland) / browsers):
+
+| File | Why it is in an excluded tree |
+|---|---|
+| `~/.config/thorium/thorium-flags.conf` | Thorium's Wayland flag must live inside the profile dir |
+| `~/Documents/fireface-ucx2-linux/netflix-block-av1.user.js` | Violentmonkey userscript, kept with the audio notes it came from |
+
+Restoring the browser profiles is not wanted; restoring those two files is.
