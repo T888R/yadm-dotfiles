@@ -52,6 +52,43 @@ manual step is listed. Companion guide: `RESTORE.md` in the same directory.
   `graphical-session.target` alive for the above.
 - `realtime` group membership is required for low-latency audio (see groups).
 
+## Desktop (Hyprland) / browsers
+
+Thorium (`thorium-browser-avx2-bin`) defaults to the **X11/XWayland** backend.
+Thunar is a native Wayland client, so dragging a file from Thunar onto an upload
+drop zone in Thorium has to cross the Wayland↔X11 boundary and the drop never
+lands. Brave already runs native Wayland, which is why it is unaffected.
+
+Fix (verified 2026-12-09) — one line, no comments:
+
+```
+~/.config/thorium/thorium-flags.conf  →  --ozone-platform-hint=auto
+```
+
+- The path is **inside the profile dir**; the wrapper reads
+  `$XDG_CONFIG_HOME/thorium/thorium-flags.conf`, not `~/.config/thorium-flags.conf`
+  the way Brave does.
+- **No `#` comments in that file.** Thorium's wrapper does
+  `CHROME_USER_FLAGS="$(cat …)"` and then expands it unquoted, so there is no
+  comment stripping — every word of a comment becomes an argument and opens junk
+  startup tabs. (Brave's wrapper uses `mapfile`, which is why the heavily
+  commented `~/.config/brave-flags.conf` is safe.)
+- `-hint=auto` rather than `--ozone-platform=wayland` so it still starts outside
+  a Wayland session.
+- Needs a **full quit and relaunch** of all windows. Verify with:
+  `hyprctl clients -j | jq -r '.[] | select(.class|test("horium")) | .xwayland'`
+  → want `false`. Undo: delete the file and restart.
+- Side effects of going native Wayland: the file picker moves to
+  xdg-desktop-portal (`~/.config/xdg-desktop-portal/portals.conf` is
+  `hyprland;gtk`; the Hyprland backend has no FileChooser, so GTK serves it),
+  and the GPU path changes — recheck `chrome://gpu` Video Decode against the
+  VA-API flags documented in `~/.config/brave-flags.conf`.
+
+Backup exception: this file lives in a browser profile dir, which RESTORE.md
+excludes by design, so it is tracked in yadm explicitly. `~/.config/brave-flags.conf`
+is **not** tracked — the VA-API/eGPU measurements in its comments exist only on
+this disk.
+
 ## Groups (user `t8`)
 
 ```

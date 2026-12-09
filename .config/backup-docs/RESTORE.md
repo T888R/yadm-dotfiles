@@ -151,3 +151,8 @@ edits **not needed** (UUIDs unchanged).
 Browser profiles, `~/.cache`, Steam/game data, Wine prefixes beyond Ableton
 config, VM images (`/var/lib/libvirt`), docker images/volumes, `~/Documents`
 and other bulk user data — keep those in TimeMachine or another scheme.
+
+One exception inside a browser profile: `~/.config/thorium/thorium-flags.conf`
+is tracked in yadm, because Thorium's Wayland flag has to live in the profile
+dir (MACHINE-NOTES.md → Desktop (Hyprland) / browsers). Restoring the profile
+is not wanted; restoring that one file is.
