@@ -27,6 +27,10 @@ LOCK="/tmp/serverdata-backup.lock"
 
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes -i "$HOME/.ssh/id_ed25519")
 RSYNC_SSH="ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes -i $HOME/.ssh/id_ed25519"
+# macOS sshd caps the soft fd limit at 256; openrsync's --link-dest comparison
+# opens a descriptor per candidate file and dies on /etc-sized trees. Raise it
+# in the remote process before the server starts.
+RSYNC_REMOTE="--rsync-path=ulimit -n 4096; /usr/bin/rsync"
 
 mkdir -p "$(dirname "$LOG")" "$LISTS"
 
@@ -83,12 +87,12 @@ for part in etc boot; do
 	src="/$part/"
 	set +e
 	if [ "${#LINK_ARGS[@]}" -gt 0 ]; then
-		rsync -a -e "$RSYNC_SSH" --stats \
+		rsync -a -e "$RSYNC_SSH" "$RSYNC_REMOTE" --stats \
 			${LINK_ARGS[0]} "$SYSTEM_DIR/latest/$part" \
 			"$src" "$HOST:$SYSTEM_DIR/$TODAY/$part/" \
 			>> "$LOG" 2>&1
 	else
-		rsync -a -e "$RSYNC_SSH" --stats \
+		rsync -a -e "$RSYNC_SSH" "$RSYNC_REMOTE" --stats \
 			"$src" "$HOST:$SYSTEM_DIR/$TODAY/$part/" \
 			>> "$LOG" 2>&1
 	fi
@@ -111,7 +115,7 @@ log "snapshot rotated (keep $KEEP)"
 
 # ------------------------------------------------------------------ code mirror
 log "mirroring ~/code"
-rsync -a -e "$RSYNC_SSH" --delete --stats \
+rsync -a -e "$RSYNC_SSH" "$RSYNC_REMOTE" --delete --stats \
 	--exclude node_modules --exclude .venv --exclude venv \
 	--exclude __pycache__ --exclude .pytest_cache --exclude target \
 	--exclude dist --exclude .turbo --exclude .next --exclude .DS_Store \

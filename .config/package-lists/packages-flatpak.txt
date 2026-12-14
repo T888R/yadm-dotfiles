@@ -1,1 +1,2 @@
 com.usebottles.bottles
+dev.stormix.deadlock-mod-manager

@@ -418,6 +418,41 @@
 # the desktop-entry won't get localized.
 #
 # You can also allow a notification to appear even when paused. Notification will appear whenever notification's override_pause_level >= dunst's paused level.
+#
+
+[helpline-to-phone]
+    # Conduit's proposal helpline raises Web Notifications from the Thorium
+    # tab; forward them to the phone over KDE Connect. Matched on summary so
+    # manual tests (dunstify) can also trigger it; the script refuses to
+    # forward KDE Connect's own mirrored phone notifications (loop guard).
+    summary = "New proposal request"
+    script = /home/t8/.local/bin/kdeconnect-forward
+
+# Zoom Contact Center runs as a web app in Thorium (app.zoom.us, notification
+# permission granted). Scope per the operator: incoming and missed CALLS only
+# - chats and meeting reminders stay desktop-only. No real sample captured
+# yet, so match generously on the summary and the body; the forwarder's 15 s
+# dedup keeps overlapping matches from double-pinging the phone. Refine with
+# the exact texts once ~/.local/state/notify-capture.log shows one.
+[zoom-call-to-phone]
+    summary = "*Incoming*"
+    script = /home/t8/.local/bin/kdeconnect-forward
+
+[zoom-missed-to-phone]
+    summary = "*Missed*"
+    script = /home/t8/.local/bin/kdeconnect-forward
+
+[zoom-call-to-phone-body]
+    summary = "*Zoom*"
+    body = "*Incoming*"
+    script = /home/t8/.local/bin/kdeconnect-forward
+
+[zoom-missed-to-phone-body]
+    summary = "*Zoom*"
+    body = "*Missed*"
+    script = /home/t8/.local/bin/kdeconnect-forward
+
+
 # This can be used to set partial pause modes, where more urgent notifications get through, but less urgent stay paused. To do that, you can override the following in the rules:
 # override_pause_level = X
 

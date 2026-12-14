@@ -1,4 +1,3 @@
-all-ways-egpu-git
 ani-cli
 atlauncher-bin
 bitwig-studio
@@ -74,6 +73,7 @@ libjpeg6-turbo-debug
 libpng12
 libpng12-debug
 libsoup
+libsoup-debug
 libudev0-shim
 libudev0-shim-debug
 libvpx1.3

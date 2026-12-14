@@ -1,5 +1,4 @@
 acpi
-all-ways-egpu-git
 alsa-firmware
 alsa-utils
 amd-ucode
@@ -39,6 +38,7 @@ docker
 docker-desktop
 downgrade
 dunst
+earlyoom
 easyeffects
 efibootmgr
 egpu-switcher
@@ -148,6 +148,7 @@ ripgrep
 rofi
 samba
 sassc
+satty
 sc3-plugins
 seahorse
 smartmontools
@@ -157,6 +158,7 @@ starship
 steam
 supercollider
 sysstat
+systembus-notify
 systemd-resolvconf
 tcpdump
 tesseract
