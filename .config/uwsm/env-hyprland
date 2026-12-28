@@ -1,1 +1,77 @@
-export AQ_DRM_DEVICES="/dev/dri/card0:/dev/dri/card1"
+# AQ_DRM_DEVICES pins which DRM nodes aquamarine opens, in order: the first entry is the
+# primary/render GPU. We want the eGPU (Navi 32 in the Razer Core X Chroma) primary, with
+# the iGPU (Strix) second because it drives eDP-1.
+#
+# This cannot be hardcoded as /dev/dri/cardN. The minor number is assigned in probe order
+# and the eGPU arrives over Thunderbolt, so it is not stable: on a single boot it came up
+# as card1, was torn down, then re-enumerated ~30s later as card0, which also pushed the
+# iGPU to card2. When neither hardcoded node existed at backend init, aquamarine logged
+# "Found no gpus to use, cannot continue" and Hyprland aborted with std::runtime_error
+# "CBackend::create() failed!" before the session could start.
+#
+# The /dev/dri/by-path/ symlinks are keyed on PCI address and so are stable, but they
+# cannot be used as the value directly: aquamarine splits this variable on ":" and PCI
+# addresses contain colons, so a by-path value is shredded into fragments. Resolve them to
+# their cardN targets here instead.
+
+_aq_egpu_pci=0000:64:00.0   # Navi 32, Razer Core X Chroma
+_aq_igpu_pci=0000:c1:00.0   # Strix, drives eDP-1
+
+_aq_node() {
+    _aq_n=$(readlink -f "/dev/dri/by-path/pci-$1-card" 2>/dev/null) || return 1
+    [ -c "$_aq_n" ] || return 1
+    printf '%s' "$_aq_n"
+}
+
+# Wait for the eGPU before handing the list to the compositor.
+#
+# uwsm sources this file while the Thunderbolt chain is still settling, so on a cold boot
+# the eGPU's node can be absent at exactly this moment even though it appears seconds
+# later. Without this wait the list came out as the iGPU alone, which does not fail
+# loudly -- it silently makes the *integrated* 890M the primary renderer and demotes the
+# eGPU to a secondary output. Every frame for the 2560x1440@180 panel then gets rendered
+# on the iGPU and pushed back across Thunderbolt through the CPU-staging blit, which is
+# what "the eGPU screens feel laggy" actually was.
+#
+# Only wait when an enclosure is actually attached, so an undocked boot is not delayed.
+# Peripherals expose device_name; the host routers (0-0, 1-0) do not, so this does not
+# false-positive on the controllers themselves.
+_aq_dock=0
+for _aq_d in /sys/bus/thunderbolt/devices/*/device_name; do
+    [ -r "$_aq_d" ] || continue
+    [ "$(cat "${_aq_d%/device_name}/authorized" 2>/dev/null)" = "1" ] || continue
+    _aq_dock=1
+    break
+done
+
+if [ "$_aq_dock" = 1 ] && ! _aq_node "$_aq_egpu_pci" >/dev/null; then
+    # Require the node to stay present for a few consecutive checks: it briefly appears
+    # on the first probe (as card1) before being torn down and re-added as card0, and
+    # latching onto that first appearance would race the teardown.
+    _aq_stable=0
+    _aq_waited=0
+    while [ "$_aq_waited" -lt 40 ]; do
+        if _aq_node "$_aq_egpu_pci" >/dev/null; then
+            _aq_stable=$((_aq_stable + 1))
+            [ "$_aq_stable" -ge 3 ] && break
+        else
+            _aq_stable=0
+        fi
+        sleep 1
+        _aq_waited=$((_aq_waited + 1))
+    done
+fi
+
+_aq_devices=""
+for _aq_pci in "$_aq_egpu_pci" "$_aq_igpu_pci"; do
+    _aq_got=$(_aq_node "$_aq_pci") || continue
+    _aq_devices="${_aq_devices:+$_aq_devices:}$_aq_got"
+done
+
+# With no node at all, leave the variable unset so aquamarine auto-detects rather than
+# aborting on an empty explicit list.
+if [ -n "$_aq_devices" ]; then
+    export AQ_DRM_DEVICES="$_aq_devices"
+fi
+
+unset _aq_egpu_pci _aq_igpu_pci _aq_devices _aq_pci _aq_got _aq_dock _aq_d _aq_stable _aq_waited _aq_n

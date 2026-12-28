@@ -12,36 +12,44 @@
 ---- MONITORS ----
 ----------------
 
--- See https://wiki.hypr.land/Configuring/Basics/Monitors/
+-- Monitor placement is handled by monitor-layout.py. It watches Hyprland's
+-- monitor events so the same layout follows a dock being connected or removed.
+-- Keep the laptop's preferred mode and scale here as a fallback; the helper
+-- supplies the positions for the built-in and external outputs.
 hl.monitor({
     output   = "eDP-1",
-    mode     = "2256x1504@60",
+    mode     = "preferred",
     position = "0x0",
     scale    = 1.175,
 })
 
--- hl.monitor({ output = "HDMI-A-2", mode = "1920x1080@60", position = "auto-left", scale = 1 })
-
+-- Keep the existing mode preferences for the other dock while allowing the
+-- layout helper to choose their positions when those outputs are connected.
+--
+-- Match on desc: (the EDID description), not the connector name. Connector names are
+-- per-card and shift when GPU enumeration changes: this rule used to say "DP-9", but
+-- the Acer now lands on DP-1 of the eGPU, so the rule silently stopped matching and
+-- the panel fell back to its first advertised mode -- 2560x1440@59.95 instead of 180.
+-- monitor-layout.py already identifies these outputs by description for the same
+-- reason, so this keeps the two in agreement.
+-- bitdepth 10 is deliberately omitted. It sat in this block while the rule was keyed to
+-- "DP-9" and therefore never applied, so the panel had always run 8-bit in practice.
+-- Enabling it for real made the image stop filling the panel: the EDID's native timing
+-- is 2560x1440@59.95, and at 180 Hz the extra bandwidth 10bpc needs can push the driver
+-- onto a link format the monitor letterboxes. 8-bit at 180 Hz fills correctly.
 hl.monitor({
-    output   = "DP-9",
+    output   = "desc:Acer Technologies XZ322QU V3",
     mode     = "2560x1440@180",
-    position = "1920x0",
+    position = "auto",
     scale    = 1,
-    bitdepth = 10,
 })
 
--- Directly below DP-9 (DP-9 is 2560x1440 at 1920x0, so its bottom edge is y=1440).
--- Scale 1 keeps this at 1920x1080 logical, centered under DP-9: 1920 + (2560-1920)/2 = 2240.
 hl.monitor({
-    output   = "HDMI-A-1",
+    output   = "desc:ASUSTek COMPUTER INC ASUS MQ13AH",
     mode     = "1920x1080@60",
-    position = "2240x1440",
+    position = "auto",
     scale    = 1,
 })
-
--- hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
--- hl.monitor({ output = "DP-3", mode = "2560x1440@120", position = "auto", scale = 1 })
-
 
 ---------------------
 ---- MY PROGRAMS ----
@@ -61,6 +69,7 @@ end
 local terminal    = app("ghostty")
 local fileManager = app("thunar")
 local menu        = app("rofi -show drun")
+local monitorLayout = "/home/t8/.config/hypr/scripts/monitor-layout.py"
 
 
 -------------------
@@ -77,6 +86,7 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("blueman-applet")
     hl.exec_cmd("hyprpm reload -n")
     hl.exec_cmd("nwg-look -a")
+    hl.exec_cmd("systemctl --user restart hypr-monitor-layout.service")
     hl.exec_cmd("wl-paste --type text --watch cliphist store")                            -- Stores only text data
     hl.exec_cmd("wl-paste --type image --watch cliphist store")                           -- Stores only image data
 
@@ -114,9 +124,19 @@ hl.env("XDG_SESSION_TYPE", "wayland")
 -- NOTE: On Hyprland 0.55+ (Aquamarine) AQ_DRM_DEVICES is the equivalent of WLR_DRM_DEVICES.
 -- Both are set here for testing; you can remove WLR_DRM_DEVICES if AQ_DRM_DEVICES works alone.
 -- hl.env("WLR_DRM_DEVICES", "/dev/dri/card1:/dev/dri/card0")
-hl.env("AQ_DRM_DEVICES", "/dev/dri/card0:/dev/dri/card1")
+--
+-- AQ_DRM_DEVICES is deliberately NOT set here. It must name real /dev/dri/cardN nodes
+-- (aquamarine splits the value on ":", so the colon-bearing /dev/dri/by-path/ symlinks
+-- cannot be used), but the eGPU's minor number is not stable: arriving over Thunderbolt
+-- it came up as card1 and then re-enumerated as card0 on the same boot, pushing the iGPU
+-- to card2. A hardcoded list that matches nothing makes aquamarine report "Found no gpus
+-- to use, cannot continue" and Hyprland abort with "CBackend::create() failed!".
+--
+-- ~/.config/uwsm/env-hyprland now resolves the stable by-path symlinks to whatever cardN
+-- they currently point at and exports the list before the compositor starts. Setting it
+-- here too would override that, because config load runs before backend creation.
 
--- eDP-1 hangs off the iGPU (card1) while we render on the eGPU (card0), so each eDP
+-- eDP-1 hangs off the iGPU while we render on the eGPU, so each eDP
 -- frame is blitted across Thunderbolt. By default aquamarine forces that shared
 -- buffer to DRM_FORMAT_MOD_LINEAR (allocator/GBM.cpp, "Buffer is marked as multigpu,
 -- forcing linear") for Nvidia's benefit. That yields a zero-copy dmabuf in which the
@@ -363,6 +383,7 @@ hl.bind(mainMod .. " + D", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pseudo())    -- dwindle
 -- hl.bind(mainMod .. " + SHIFT + J",    hl.dsp.layout("togglesplit")) -- dwindle
 hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("hyprlock"))
+hl.bind(mainMod .. " + M", hl.dsp.exec_cmd(monitorLayout))
 -- NOTE: Duplicate of the bind below; kept for parity with old config.
 -- hl.bind(mainMod .. " + P",            hl.dsp.exec_cmd("hyprshot region"))
 hl.bind(mainMod .. " + V", hl.dsp.exec_cmd("cliphist list | rofi -dmenu -display-columns 2 | cliphist decode | wl-copy"))

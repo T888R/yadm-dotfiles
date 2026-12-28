@@ -17,7 +17,6 @@ gtk-engine-murrine
 gtk-engine-murrine-debug
 gtk2
 herdr-bin
-herdr-debug
 i3lock-color
 i3lock-color-debug
 lib32-aom
@@ -78,13 +77,10 @@ libudev0-shim
 libudev0-shim-debug
 libvpx1.3
 libvpx1.3-debug
-mprocs-bin
-mprocs-bin-debug
 opencode-beta
 openssl-1.1
 openssl-1.1-debug
 protonup-git
-python-lockfile
 thorium-browser-avx2-bin
 thorium-browser-avx2-bin-debug
 winbox
